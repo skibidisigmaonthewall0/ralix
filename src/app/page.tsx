@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ShieldCheck, Key, Loader2, Mail, RefreshCw } from 'lucide-react';
@@ -415,8 +416,15 @@ export default function LandingPage() {
         </motion.div>
 
         {/* Footer notes */}
-        <div className="mt-6 text-center text-xs text-neutral-600">
-          © {new Date().getFullYear()} Ralix. Engineered for hyper-focus.
+        <div className="mt-6 text-center text-xs text-neutral-600 flex flex-col items-center gap-1.5">
+          <div>
+            © {new Date().getFullYear()} Ralix. Engineered for hyper-focus.
+          </div>
+          <div className="flex gap-4">
+            <Link href="/terms" className="hover:text-neutral-400 transition-colors duration-300">Terms of Service</Link>
+            <span className="text-neutral-850">|</span>
+            <Link href="/privacy" className="hover:text-neutral-400 transition-colors duration-300">Privacy Policy</Link>
+          </div>
         </div>
       </div>
     </main>

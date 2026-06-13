@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion as fm, AnimatePresence } from 'framer-motion';
 import { Play, Pause, RotateCcw, Plus, Trash2, CheckCircle, Circle, LogOut, ChevronDown, Award, Eye, EyeOff } from 'lucide-react';
@@ -603,6 +604,16 @@ export default function DashboardPage() {
         </section>
 
       </div>
+
+      {/* Footer notes */}
+      <footer className="relative z-10 w-full max-w-7xl mx-auto px-6 py-6 mt-auto border-t border-white/5 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-600 gap-4">
+        <span>© {new Date().getFullYear()} Ralix. Engineered for hyper-focus.</span>
+        <div className="flex gap-4">
+          <Link href="/terms" className="hover:text-neutral-400 transition-colors duration-300">Terms</Link>
+          <span className="text-neutral-800">|</span>
+          <Link href="/privacy" className="hover:text-neutral-400 transition-colors duration-300">Privacy</Link>
+        </div>
+      </footer>
     </main>
   );
 }
