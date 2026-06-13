@@ -34,3 +34,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# license keys
+keys.txt
+weekly.txt
+monthly.txt
+yearly.txt
+check_db.js
