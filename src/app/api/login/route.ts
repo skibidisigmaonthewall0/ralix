@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { supabase } from '@/lib/supabase';
+import { hashPassword } from '@/lib/auth';
 import crypto from 'crypto';
 
 // Helper to check if a license is expired based on activation time and tier duration
@@ -18,7 +19,7 @@ function isLicenseExpired(activatedAtStr: string, duration: string): boolean {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { email, licenseKey, rememberMe } = body;
+    const { email, licenseKey, password, rememberMe } = body;
 
     if (!email || typeof email !== 'string') {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
@@ -132,6 +133,37 @@ export async function POST(req: NextRequest) {
     }
 
     // --- SCENARIO B: Email-Only Verification (Auto-login / Re-verification) ---
+    // Check if the user has a password set in the passwords table
+    const { data: pwdData, error: pwdError } = await supabase
+      .from('passwords')
+      .select('password_hash')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+
+    if (pwdError) {
+      console.error('Error querying passwords table:', pwdError);
+      return NextResponse.json({ error: 'Database verification failed' }, { status: 500 });
+    }
+
+    // If password exists, they MUST provide the correct password to continue
+    if (pwdData) {
+      if (!password) {
+        // Return 200 with needs_password status so the UI renders the password field
+        return NextResponse.json({ 
+          authorized: false, 
+          status: 'needs_password', 
+          message: 'Please enter your password.' 
+        }, { status: 200 });
+      }
+
+      // Verify the password
+      const hash = hashPassword(password);
+      if (hash !== pwdData.password_hash) {
+        return NextResponse.json({ error: 'Incorrect password. Please try again.' }, { status: 401 });
+      }
+    }
+
+    // Now check their license key status
     const { data: keys, error: keysError } = await supabase
       .from('license_keys')
       .select('*')
@@ -162,10 +194,10 @@ export async function POST(req: NextRequest) {
       }, { status: 200 });
     }
 
-    // Key is valid and active! Generate a session in DB and drop cookie
+    // Key is valid! Generate a session in DB and drop cookie
     await createSessionAndCookie(cleanEmail);
 
-    console.log(`[Login Attempt] Email: ${cleanEmail} logged in using active key: ${activeKey.key}`);
+    console.log(`[Login Attempt] Email: ${cleanEmail} logged in successfully`);
     return NextResponse.json({ authorized: true, status: 'active', email: cleanEmail }, { status: 200 });
   } catch (err: unknown) {
     console.error('Login Route Error:', err);

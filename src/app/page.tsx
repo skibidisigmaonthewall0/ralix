@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, ShieldCheck, Key, Loader2, Mail, RefreshCw } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Key, Loader2, Mail, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import RalixLogo from '@/components/ui/logo';
 import Cookies from 'js-cookie';
 
@@ -20,6 +20,9 @@ export default function LandingPage() {
   const [showPricing, setShowPricing] = useState(false);
   const [needsKey, setNeedsKey] = useState(false); // Controls transition to key validation
   const [rememberMe, setRememberMe] = useState(true);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [needsPassword, setNeedsPassword] = useState(false);
   
   // If already logged in, redirect directly to dashboard
   useEffect(() => {
@@ -85,6 +88,42 @@ export default function LandingPage() {
       return;
     }
 
+    // Case 1B: User has a password and is entering it to log in
+    if (needsPassword) {
+      if (!password || password.trim().length < 6) {
+        setError('Please enter your password.');
+        return;
+      }
+
+      setLoading(true);
+      setError('');
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, rememberMe }),
+        });
+
+        const data = await res.json();
+
+        if (res.ok && data.authorized) {
+          setIsAuthorized(true);
+          // Successful login
+          setTimeout(() => {
+            router.push('/dashboard');
+          }, 1200);
+        } else {
+          setError(data.error || 'Incorrect password.');
+        }
+      } catch {
+        setError('Network error. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     // Case 2: User is checking their email access status
     setLoading(true);
     setError('');
@@ -101,10 +140,12 @@ export default function LandingPage() {
       if (res.ok) {
         if (data.authorized && data.status === 'active') {
           setIsAuthorized(true);
-          // Successful login (already has active key)
+          // Successful login (already has active key & no password configured yet)
           setTimeout(() => {
             router.push('/dashboard');
           }, 1200);
+        } else if (data.status === 'needs_password') {
+          setNeedsPassword(true);
         } else {
           // Email exists but has expired key, or email has no key bound yet
           setNeedsKey(true);
@@ -122,7 +163,9 @@ export default function LandingPage() {
 
   const handleResetForm = () => {
     setNeedsKey(false);
+    setNeedsPassword(false);
     setLicenseKey('');
+    setPassword('');
     setError('');
   };
 
@@ -308,7 +351,7 @@ export default function LandingPage() {
                     </div>
 
                     {/* Remember Me Checkbox */}
-                    {!needsKey && (
+                    {(!needsKey || needsPassword) && (
                       <div className="flex items-center gap-2.5 pl-1 select-none text-left">
                         <label className="flex items-center gap-2 cursor-pointer text-xs text-neutral-400 hover:text-neutral-200 transition-colors">
                           <input
@@ -320,6 +363,41 @@ export default function LandingPage() {
                           <span>Remember me (keeps me logged in for 1 week)</span>
                         </label>
                       </div>
+                    )}
+
+                    {/* Password Input (Renders when needsPassword is true) */}
+                    {needsPassword && (
+                      <motion.div 
+                        initial={{ opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="relative"
+                      >
+                        <Key className="absolute left-3.5 top-3.5 h-5 w-5 text-neutral-500" />
+                        <input
+                          id="password-input"
+                          type={showPassword ? "text" : "password"}
+                          required
+                          value={password}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            if (error) setError('');
+                          }}
+                          placeholder="Enter your Password"
+                          disabled={loading}
+                          className="w-full glass-input rounded-xl py-3.5 pl-11 pr-12 text-sm focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3.5 top-3.5 text-neutral-500 hover:text-cyan-400 transition-colors focus:outline-none"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="w-5 h-5" />
+                          ) : (
+                            <Eye className="w-5 h-5" />
+                          )}
+                        </button>
+                      </motion.div>
                     )}
 
                     {/* License Key Input (Renders when needsKey is true) */}
@@ -354,6 +432,11 @@ export default function LandingPage() {
                     >
                       {loading ? (
                         <Loader2 className="w-5 h-5 animate-spin text-black" />
+                      ) : needsPassword ? (
+                        <>
+                          <ShieldCheck className="w-4 h-4 text-black" />
+                          <span>Verify Password & Login</span>
+                        </>
                       ) : needsKey ? (
                         <>
                           <ShieldCheck className="w-4 h-4 text-black" />
@@ -369,7 +452,7 @@ export default function LandingPage() {
                   </form>
 
                   {/* Reset/Change Email toggle */}
-                  {needsKey && (
+                  {(needsKey || needsPassword) && (
                     <div className="mt-3 text-center">
                       <button
                         onClick={handleResetForm}

@@ -41,8 +41,25 @@ export async function GET() {
       return NextResponse.json({ authorized: false, error: 'Session expired' }, { status: 401 });
     }
 
-    // Token is valid! Return the associated email
-    return NextResponse.json({ authorized: true, email: session.email }, { status: 200 });
+    // Check if the user has configured a password
+    const { data: pwdData, error: pwdError } = await supabase
+      .from('passwords')
+      .select('email')
+      .eq('email', session.email)
+      .maybeSingle();
+
+    if (pwdError) {
+      console.error('Session check password look up error:', pwdError);
+    }
+
+    const hasPassword = !!pwdData;
+
+    // Token is valid! Return the associated email and password setup status
+    return NextResponse.json({ 
+      authorized: true, 
+      email: session.email, 
+      hasPassword 
+    }, { status: 200 });
   } catch (err: unknown) {
     console.error('Session GET Error:', err);
     return NextResponse.json({ authorized: false, error: 'Internal Server Error' }, { status: 500 });

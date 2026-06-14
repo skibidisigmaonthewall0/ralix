@@ -14,6 +14,14 @@ CREATE TABLE IF NOT EXISTS public.users (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- Create Passwords Table (to protect accounts from email impersonation)
+CREATE TABLE IF NOT EXISTS public.passwords (
+    email TEXT PRIMARY KEY,
+    password_hash TEXT NOT NULL,
+    license_key TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- Create User Sessions Table (database-backed token persistence)
 CREATE TABLE IF NOT EXISTS public.user_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -38,18 +46,9 @@ CREATE TABLE IF NOT EXISTS public.tasks (
 -- MIGRATION: RUN THESE IN THE SUPABASE SQL EDITOR TO UPDATE
 -- ========================================================
 --
--- CREATE TABLE IF NOT EXISTS public.users (
+-- CREATE TABLE IF NOT EXISTS public.passwords (
 --     email TEXT PRIMARY KEY,
+--     password_hash TEXT NOT NULL,
+--     license_key TEXT,
 --     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 -- );
---
--- CREATE TABLE IF NOT EXISTS public.user_sessions (
---     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
---     email TEXT NOT NULL,
---     ip_address TEXT,
---     token TEXT NOT NULL UNIQUE,
---     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
---     expires_at TIMESTAMP WITH TIME ZONE NOT NULL
--- );
---
--- ALTER TABLE public.license_keys ADD COLUMN IF NOT EXISTS activated_by TEXT;

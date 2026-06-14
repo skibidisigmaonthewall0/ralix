@@ -34,6 +34,15 @@ export default function DashboardPage() {
   const [userEmail, setUserEmail] = useState('');
   const [licenseKey, setLicenseKey] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null);
+
+  // Password Setup States
+  const [setupPassword, setSetupPassword] = useState('');
+  const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
+  const [setupError, setSetupError] = useState('');
+  const [setupLoading, setSetupLoading] = useState(false);
+  const [showSetupPwd, setShowSetupPwd] = useState(false);
+  const [showSetupConfirmPwd, setShowSetupConfirmPwd] = useState(false);
   
   // Timer States
   const [selectedDuration, setSelectedDuration] = useState(1800); // Default 30m (in seconds)
@@ -63,6 +72,7 @@ export default function DashboardPage() {
         const data = await res.json();
         if (data.authorized && data.email) {
           setUserEmail(data.email);
+          setHasPassword(data.hasPassword);
           
           // Fetch the active license key for this email
           const { data: keyData, error: keyError } = await supabase
@@ -293,6 +303,41 @@ export default function DashboardPage() {
     Cookies.remove('ralix_session_token');
     Cookies.remove('ralix_session');
     router.push('/');
+  };
+
+  const handleCreatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (setupPassword.length < 6) {
+      setSetupError('Password must be at least 6 characters long.');
+      return;
+    }
+    if (setupPassword !== setupConfirmPassword) {
+      setSetupError('Passwords do not match.');
+      return;
+    }
+
+    setSetupLoading(true);
+    setSetupError('');
+
+    try {
+      const res = await fetch('/api/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: setupPassword }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        setHasPassword(true);
+      } else {
+        setSetupError(data.error || 'Failed to save password.');
+      }
+    } catch {
+      setSetupError('Network error. Please try again.');
+    } finally {
+      setSetupLoading(false);
+    }
   };
 
   return (
@@ -614,6 +659,104 @@ export default function DashboardPage() {
           <Link href="/privacy" className="hover:text-neutral-400 transition-colors duration-300">Privacy</Link>
         </div>
       </footer>
+
+      {/* Premium Account Security Password Setup Overlay Modal */}
+      <AnimatePresence>
+        {hasPassword === false && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+            <fm.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="glass-panel w-full max-w-md rounded-2xl border border-white/10 p-8 shadow-glass relative overflow-hidden"
+            >
+              {/* Top colored aesthetic bar */}
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-cyan-500 via-blue-500 to-cyan-500 shadow-[0_1px_10px_rgba(34,211,238,0.5)]" />
+              
+              <div className="flex flex-col items-center text-center">
+                <RalixLogo size="md" className="mb-4 animate-pulse" />
+                <h2 className="text-xl font-black tracking-tight text-white mb-2">
+                  Secure Your Account
+                </h2>
+                <p className="text-xs text-neutral-400 mb-6">
+                  Set a password for <span className="text-neutral-200 font-semibold">{userEmail}</span> to prevent others from using your license.
+                </p>
+
+                <form onSubmit={handleCreatePassword} className="w-full space-y-4 text-left">
+                  {/* New Password */}
+                  <div className="relative">
+                    <input
+                      type={showSetupPwd ? "text" : "password"}
+                      required
+                      value={setupPassword}
+                      onChange={(e) => {
+                        setSetupPassword(e.target.value);
+                        if (setupError) setSetupError('');
+                      }}
+                      placeholder="Choose Password (min. 6 chars)"
+                      disabled={setupLoading}
+                      className="w-full glass-input rounded-xl py-3 pl-4 pr-11 text-xs focus:outline-none h-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSetupPwd(!showSetupPwd)}
+                      className="absolute right-3.5 top-3 text-neutral-500 hover:text-cyan-400 transition-colors focus:outline-none"
+                    >
+                      {showSetupPwd ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Confirm Password */}
+                  <div className="relative">
+                    <input
+                      type={showSetupConfirmPwd ? "text" : "password"}
+                      required
+                      value={setupConfirmPassword}
+                      onChange={(e) => {
+                        setSetupConfirmPassword(e.target.value);
+                        if (setupError) setSetupError('');
+                      }}
+                      placeholder="Repeat Password"
+                      disabled={setupLoading}
+                      className="w-full glass-input rounded-xl py-3 pl-4 pr-11 text-xs focus:outline-none h-11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSetupConfirmPwd(!showSetupConfirmPwd)}
+                      className="absolute right-3.5 top-3 text-neutral-500 hover:text-cyan-400 transition-colors focus:outline-none"
+                    >
+                      {showSetupConfirmPwd ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+
+                  {setupError && (
+                    <div className="bg-red-950/40 border border-red-500/20 text-red-400 text-[10px] px-3.5 py-2.5 rounded-lg">
+                      {setupError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={setupLoading}
+                    className="w-full relative flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 transition-all duration-300 py-3 text-xs font-bold text-black shadow-glow-cyan"
+                  >
+                    Save & Lock In
+                  </button>
+                </form>
+              </div>
+            </fm.div>
+          </div>
+        )}
+      </AnimatePresence>
     </main>
   );
 }
